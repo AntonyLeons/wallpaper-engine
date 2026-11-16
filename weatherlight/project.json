@@ -1,0 +1,33 @@
+{
+  "title": "Weatherlight",
+  "description": "A mountain lake lit by the sun at your chosen coordinates, with optional live weather from Open-Meteo.",
+  "type": "web",
+  "file": "index.html",
+  "contentrating": "Everyone",
+  "general": {
+    "properties": {
+      "coordinates": {
+        "index": 0,
+        "order": 100,
+        "text": "Latitude, longitude",
+        "type": "textinput",
+        "value": "51.5074, -0.1278"
+      },
+      "liveweather": {
+        "index": 1,
+        "order": 101,
+        "text": "Live weather (Open-Meteo)",
+        "type": "bool",
+        "value": false
+      },
+      "showstatus": {
+        "index": 2,
+        "order": 102,
+        "text": "Show weather status",
+        "condition": "liveweather.value == true",
+        "type": "bool",
+        "value": true
+      }
+    }
+  }
+}
