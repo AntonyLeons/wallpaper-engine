@@ -1,5 +1,6 @@
 import { createScene } from './scene';
-import { defaultCoordinates, parseCoordinates, sunPosition, type Coordinates } from './solar';
+import { defaultPlace, findPlace } from './location';
+import { parseCoordinates, sunPosition, type Coordinates } from './solar';
 import { describeWeather, fetchWeather, freshWeather, type Weather } from './weather';
 
 type Properties = Record<string, { value: unknown } | undefined>;
@@ -15,13 +16,20 @@ declare global {
 const canvas = document.querySelector('canvas')!;
 const settings = document.querySelector<HTMLDetailsElement>('#settings')!;
 const form = document.querySelector('form')!;
-const coordinatesInput = document.querySelector<HTMLInputElement>('#coordinates')!;
+const cityInput = document.querySelector<HTMLInputElement>('#city')!;
 const liveInput = document.querySelector<HTMLInputElement>('#liveweather')!;
 const status = document.querySelector<HTMLElement>('#weather')!;
 const conditions = document.querySelector<HTMLElement>('#conditions')!;
-const scene = createScene(canvas);
+const photo = document.querySelector<HTMLImageElement>('#landscape')!;
+const scene = createScene(canvas, photo);
 const refreshInterval = 15 * 60_000;
-let coordinates = parseCoordinates(defaultCoordinates)!;
+let coordinates = defaultPlace.coordinates;
+let manualCoordinates = coordinates;
+let cityQuery = '';
+let placeLabel = defaultPlace.label;
+let lookup: AbortController | undefined;
+let locationStatus = '';
+let locationStatusUntil = 0;
 let live = false;
 let showStatus = true;
 let fps = 24;
@@ -44,6 +52,47 @@ function applyLocation(next: Coordinates, enabled: boolean) {
   weatherFailed = false;
   nextRefresh = 0;
   updateAt = 0;
+}
+
+function showLocation(message: string, expires = false) {
+  locationStatus = message;
+  locationStatusUntil = expires ? Date.now() + 8500 : Infinity;
+  updateAt = 0;
+}
+
+function applyCity(query: string, delay: number) {
+  lookup?.abort();
+  lookup = undefined;
+  if (!query) {
+    placeLabel = manualCoordinates.latitude === defaultPlace.coordinates.latitude
+      && manualCoordinates.longitude === defaultPlace.coordinates.longitude ? defaultPlace.label : '';
+    showLocation('');
+    applyLocation(manualCoordinates, live);
+    return;
+  }
+  const pending = new AbortController();
+  lookup = pending;
+  showLocation(`Finding ${query}…`);
+  const debounce = window.setTimeout(async () => {
+    const timeout = window.setTimeout(() => pending.abort(), 8000);
+    try {
+      const place = await findPlace(query, pending.signal);
+      if (lookup !== pending) return;
+      if (place) {
+        placeLabel = place.label;
+        applyLocation(place.coordinates, live);
+        showLocation(placeLabel, true);
+      } else {
+        showLocation(`City not found. Add a region or country. Using ${placeLabel || 'previous location'}.`);
+      }
+    } catch {
+      if (lookup === pending) showLocation(`City lookup unavailable. Using ${placeLabel || 'previous location'}.`);
+    } finally {
+      window.clearTimeout(timeout);
+      if (lookup === pending) lookup = undefined;
+    }
+  }, delay);
+  pending.signal.addEventListener('abort', () => window.clearTimeout(debounce), { once: true });
 }
 
 async function refreshWeather(now: number) {
@@ -70,13 +119,15 @@ async function refreshWeather(now: number) {
 }
 
 function updateEnvironment(now: number) {
-  if (live && !request && now >= nextRefresh) void refreshWeather(now);
+  if (live && !lookup && !request && now >= nextRefresh) void refreshWeather(now);
   const current = freshWeather(weather, now);
-  status.hidden = !live;
-  conditions.hidden = !showStatus;
-  const label = current
+  const message = now < locationStatusUntil ? locationStatus : '';
+  status.hidden = !live && !message;
+  conditions.hidden = !message && !showStatus;
+  const weatherLabel = current
     ? describeWeather(current) + (weatherFailed ? ' · Last update' : '')
     : weatherFailed || weather ? 'Weather unavailable' : 'Checking weather…';
+  const label = message || [placeLabel, weatherLabel].filter(Boolean).join(' · ');
   if (conditions.textContent !== label + ' · ') conditions.textContent = label + ' · ';
   scene?.setEnvironment(sunPosition(now, coordinates), current);
 }
@@ -105,11 +156,24 @@ const previousGeneral = listener.applyGeneralProperties;
 listener.applyUserProperties = function (properties) {
   previousUser?.call(this, properties);
   settings.hidden = true;
-  const next = parseCoordinates(properties.coordinates?.value) ?? coordinates;
+  const manual = parseCoordinates(properties.coordinates?.value);
+  if (manual) manualCoordinates = manual;
+  const city = properties.city?.value;
   const enabled = properties.liveweather?.value;
   const visible = properties.showstatus?.value;
   if (typeof visible === 'boolean') showStatus = visible;
-  applyLocation(next, typeof enabled === 'boolean' ? enabled : live);
+  if (!cityQuery && manual) {
+    placeLabel = manual.latitude === defaultPlace.coordinates.latitude
+      && manual.longitude === defaultPlace.coordinates.longitude ? defaultPlace.label : '';
+  }
+  applyLocation(cityQuery ? coordinates : manualCoordinates, typeof enabled === 'boolean' ? enabled : live);
+  if (typeof city === 'string') {
+    const query = city.trim().slice(0, 100);
+    if (query !== cityQuery) {
+      cityQuery = query;
+      applyCity(query, 650);
+    }
+  }
   updateAt = 0;
 };
 listener.applyGeneralProperties = function (properties) {
@@ -120,17 +184,16 @@ listener.applyGeneralProperties = function (properties) {
   }
 };
 
-coordinatesInput.value = defaultCoordinates;
-coordinatesInput.addEventListener('input', () => coordinatesInput.setCustomValidity(''));
+cityInput.value = 'London, UK';
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  const next = parseCoordinates(coordinatesInput.value);
-  if (!next) {
-    coordinatesInput.setCustomValidity('Enter latitude from −90 to 90 and longitude from −180 to 180.');
-    coordinatesInput.reportValidity();
-    return;
-  }
-  applyLocation(next, liveInput.checked);
+  const query = cityInput.value.trim();
+  if (!query) return;
+  const manual = parseCoordinates(query);
+  if (manual) manualCoordinates = manual;
+  applyLocation(coordinates, liveInput.checked);
+  cityQuery = manual ? '' : query;
+  applyCity(cityQuery, 0);
   settings.open = false;
 });
 
@@ -149,5 +212,6 @@ document.addEventListener('visibilitychange', () => {
   animation = requestAnimationFrame(frame);
 });
 window.addEventListener('resize', resize);
+photo.addEventListener('load', () => { updateAt = 0; });
 resize();
 if (!document.hidden) animation = requestAnimationFrame(frame);

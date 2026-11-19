@@ -1,15 +1,23 @@
 {
   "title": "Weatherlight",
-  "description": "A mountain lake lit by the sun at your chosen coordinates, with optional live weather from Open-Meteo.",
+  "description": "A photographic mountain lake lit by the sun in your chosen city, with optional live weather from Open-Meteo.",
   "type": "web",
   "file": "index.html",
   "contentrating": "Everyone",
   "general": {
     "properties": {
+      "city": {
+        "index": 3,
+        "order": 95,
+        "text": "City or town (e.g. Edinburgh, UK)",
+        "type": "textinput",
+        "value": ""
+      },
       "coordinates": {
         "index": 0,
         "order": 100,
-        "text": "Latitude, longitude",
+        "text": "Latitude, longitude (optional)",
+        "condition": "city.value == ''",
         "type": "textinput",
         "value": "51.5074, -0.1278"
       },

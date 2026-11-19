@@ -16,7 +16,7 @@ const horizonDay: Color = [208, 230, 217];
 const waterNight: Color = [8, 23, 35];
 const waterDay: Color = [27, 77, 85];
 
-export function createScene(canvas: HTMLCanvasElement) {
+export function createScene(canvas: HTMLCanvasElement, photo: HTMLImageElement) {
   const context = canvas.getContext('2d', { alpha: false });
   const landscape = document.createElement('canvas');
   const landscapeContext = landscape.getContext('2d', { alpha: false });
@@ -38,6 +38,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   let width = 1;
   let height = 1;
   let horizon = 1;
+  let photographic = false;
   let sunlight = 0;
   let rain = 0;
   let snow = false;
@@ -62,6 +63,12 @@ export function createScene(canvas: HTMLCanvasElement) {
     const day = clamp((sun.altitude + 8) / 18);
     const twilight = clamp(1 - Math.abs(sun.altitude + 1) / 12);
     sunlight = day * (1 - cloud * 0.58);
+    photographic = photo.complete && photo.naturalWidth > 0;
+    if (photographic) {
+      drawPhoto(sun, day, twilight, cloud, fog);
+      return;
+    }
+    horizon = Math.round(height * 0.64);
     const sky = land.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, color(skyNight, cloud > 0.76 ? skyStorm : skyDay, sunlight));
     sky.addColorStop(0.69, color(horizonNight, horizonDay, sunlight));
@@ -194,13 +201,111 @@ export function createScene(canvas: HTMLCanvasElement) {
     }
   }
 
+  function drawPhoto(sun: Sun, day: number, twilight: number, cloud: number, fog: boolean) {
+    const scale = Math.max(width / photo.naturalWidth, height / photo.naturalHeight);
+    const imageWidth = photo.naturalWidth * scale;
+    const imageHeight = photo.naturalHeight * scale;
+    const left = Math.min(0, Math.max(width - imageWidth, width * 0.48 - imageWidth * 0.36));
+    const top = Math.min(0, Math.max(height - imageHeight, height * 0.64 - imageHeight * 0.652));
+    horizon = top + imageHeight * 0.652;
+    land.save();
+    land.filter = `brightness(${mix(0.21, 1, day) * (1 - cloud * 0.27)}) saturate(${mix(0.56, 1, day) * (1 - cloud * 0.48)})`;
+    land.drawImage(photo, left, top, imageWidth, imageHeight);
+    land.restore();
+
+    land.fillStyle = '#061b43';
+    land.globalAlpha = (1 - day) * 0.33;
+    land.fillRect(0, 0, width, height);
+
+    if (twilight > 0) {
+      const glow = land.createLinearGradient(0, 0, 0, height);
+      glow.addColorStop(0, '#cf626926');
+      glow.addColorStop(0.38, '#f6a56f9c');
+      glow.addColorStop(0.72, '#cc73502e');
+      glow.addColorStop(1, 'transparent');
+      land.globalCompositeOperation = 'screen';
+      land.globalAlpha = twilight * (1 - cloud * 0.68);
+      land.fillStyle = glow;
+      land.fillRect(0, 0, width, height);
+      land.globalCompositeOperation = 'source-over';
+    }
+
+    // Restrict sky effects to the photographed sky and keep them off the foreground.
+    const skyline = [
+      [0, 0.354], [0.02, 0.348], [0.045, 0.381], [0.10, 0.331], [0.16, 0.358],
+      [0.22, 0.295], [0.27, 0.272], [0.30, 0.230], [0.336, 0.193], [0.38, 0.247],
+      [0.42, 0.269], [0.44, 0.284], [0.46, 0.294], [0.49, 0.328], [0.51, 0.320],
+      [0.55, 0.348], [0.61, 0.359], [0.67, 0.338], [0.73, 0.372], [0.80, 0.359],
+      [0.85, 0.376], [0.91, 0.359], [0.96, 0.391], [1, 0.398],
+    ];
+    land.save();
+    land.beginPath();
+    land.moveTo(left, top);
+    land.lineTo(left + imageWidth, top);
+    for (let index = skyline.length - 1; index >= 0; index--) {
+      const [x, y] = skyline[index];
+      land.lineTo(left + x * imageWidth, top + y * imageHeight);
+    }
+    land.closePath();
+    land.clip();
+
+    if (sun.altitude > -6 && cloud < 0.85) {
+      const x = width * (0.5 - sun.east * 0.39);
+      const y = horizon - (sun.altitude + 6) / 90 * horizon * 0.94;
+      const radius = Math.min(width, height) * 0.2;
+      const light = land.createRadialGradient(x, y, 0, x, y, radius);
+      light.addColorStop(0, '#ffe4a985');
+      light.addColorStop(1, 'transparent');
+      land.globalAlpha = 1 - cloud;
+      land.globalCompositeOperation = 'screen';
+      land.fillStyle = light;
+      land.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      land.globalCompositeOperation = 'source-over';
+    }
+
+    land.fillStyle = '#ecf4ff';
+    for (const [x, y, size] of stars) {
+      land.globalAlpha = (1 - clamp((sun.altitude + 16) / 10)) * (1 - cloud) * (0.2 + size * 0.55);
+      land.fillRect(x * width, y * height * 0.42, 0.5 + size * 1.1, 0.5 + size * 1.1);
+    }
+
+    if (cloud > 0.27) {
+      for (const [x, y, size] of clouds) {
+        if (size > cloud) continue;
+        const radius = Math.max(20, width * (0.12 + size * 0.28));
+        land.save();
+        land.translate(x * width, y * height * 0.4);
+        land.scale(1, Math.min(0.36, height / width * 0.37));
+        const vapor = land.createRadialGradient(0, 0, 0, 0, 0, radius);
+        vapor.addColorStop(0, color([33, 44, 64], [181, 186, 191], day));
+        vapor.addColorStop(1, 'transparent');
+        land.globalAlpha = cloud * 0.76;
+        land.fillStyle = vapor;
+        land.fillRect(-radius, -radius, radius * 2, radius * 2);
+        land.restore();
+      }
+    }
+    land.restore();
+
+    if (fog) {
+      const mist = land.createLinearGradient(0, horizon - height * 0.34, 0, horizon + height * 0.14);
+      mist.addColorStop(0, 'transparent');
+      mist.addColorStop(0.67, color([73, 88, 105], [212, 220, 223], day));
+      mist.addColorStop(1, 'transparent');
+      land.globalAlpha = 0.81;
+      land.fillStyle = mist;
+      land.fillRect(0, 0, width, height);
+    }
+    land.globalAlpha = 1;
+  }
+
   function draw(time: number) {
     ctx.drawImage(landscape, 0, 0);
     ctx.fillStyle = '#badfe7';
     for (const [x, depth, size] of streaks) {
       const position = ((x + time * (0.007 + depth * 0.005) * (1 + wind)) % 1.16 - 0.08) * width;
       const y = horizon + depth * depth * (height - horizon);
-      ctx.globalAlpha = (0.035 + sunlight * 0.16) * (0.26 + size * 0.74);
+      ctx.globalAlpha = (0.035 + sunlight * 0.16) * (0.26 + size * 0.74) * (photographic ? 0.47 : 1);
       ctx.fillRect(position, y + Math.sin(time + x * 20) * depth * 1.5,
         width * (0.005 + size * 0.075) * (0.2 + depth * 0.8), 0.5 + depth * 1.3);
     }
