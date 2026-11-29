@@ -3,7 +3,7 @@ export interface Coordinates {
   longitude: number;
 }
 
-export const defaultCoordinates = '51.5074, -0.1278';
+export const defaultCoordinates = '24.9225, 110.5250';
 const radians = Math.PI / 180;
 const day = 86_400_000;
 

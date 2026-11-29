@@ -20,8 +20,8 @@ const cityInput = document.querySelector<HTMLInputElement>('#city')!;
 const liveInput = document.querySelector<HTMLInputElement>('#liveweather')!;
 const status = document.querySelector<HTMLElement>('#weather')!;
 const conditions = document.querySelector<HTMLElement>('#conditions')!;
-const photo = document.querySelector<HTMLImageElement>('#landscape')!;
-const scene = createScene(canvas, photo);
+let updateAt = 0;
+const scene = createScene(canvas, () => { updateAt = 0; });
 const refreshInterval = 15 * 60_000;
 let coordinates = defaultPlace.coordinates;
 let manualCoordinates = coordinates;
@@ -40,7 +40,6 @@ let weatherFailed = false;
 let animation = 0;
 let lastFrame = 0;
 let elapsed = 0;
-let updateAt = 0;
 
 function applyLocation(next: Coordinates, enabled: boolean) {
   if (next.latitude === coordinates.latitude && next.longitude === coordinates.longitude && enabled === live) return;
@@ -184,7 +183,7 @@ listener.applyGeneralProperties = function (properties) {
   }
 };
 
-cityInput.value = 'London, UK';
+cityInput.value = 'Guilin, China';
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const query = cityInput.value.trim();
@@ -195,6 +194,14 @@ form.addEventListener('submit', (event) => {
   cityQuery = manual ? '' : query;
   applyCity(cityQuery, 0);
   settings.open = false;
+});
+
+window.addEventListener('pointermove', (event) => {
+  if (innerWidth <= 0 || innerHeight <= 0) return;
+  scene?.setPointer((event.clientX / innerWidth - 0.5) * 2, (event.clientY / innerHeight - 0.5) * 2);
+});
+window.addEventListener('pointerleave', () => {
+  scene?.setPointer(0, 0);
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -212,6 +219,5 @@ document.addEventListener('visibilitychange', () => {
   animation = requestAnimationFrame(frame);
 });
 window.addEventListener('resize', resize);
-photo.addEventListener('load', () => { updateAt = 0; });
 resize();
 if (!document.hidden) animation = requestAnimationFrame(frame);

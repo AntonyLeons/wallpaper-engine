@@ -1,6 +1,6 @@
 {
   "title": "Weatherlight",
-  "description": "A photographic mountain lake lit by the sun in your chosen city, with optional live weather from Open-Meteo.",
+  "description": "Xingping Bend on the Li River in Guilin, China — lit in real time by the sun, moon, drifting valley mist, and optional live weather from Open-Meteo.",
   "type": "web",
   "file": "index.html",
   "contentrating": "Everyone",
@@ -9,7 +9,7 @@
       "city": {
         "index": 3,
         "order": 95,
-        "text": "City or town (e.g. Edinburgh, UK)",
+        "text": "City or town (e.g. Guilin, China)",
         "type": "textinput",
         "value": ""
       },
@@ -19,7 +19,7 @@
         "text": "Latitude, longitude (optional)",
         "condition": "city.value == ''",
         "type": "textinput",
-        "value": "51.5074, -0.1278"
+        "value": "24.9225, 110.5250"
       },
       "liveweather": {
         "index": 1,

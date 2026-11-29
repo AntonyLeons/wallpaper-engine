@@ -3,7 +3,7 @@ import type { UserConfig } from 'vite';
 
 export default {
   base: './',
-  build: { outDir: 'dist', emptyOutDir: true, modulePreload: false },
+  build: { outDir: 'dist', emptyOutDir: true, modulePreload: false, assetsInlineLimit: 300_000 },
   plugins: [{
     name: 'wallpaper-file-entry',
     apply: 'build',

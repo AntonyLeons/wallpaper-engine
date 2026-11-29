@@ -6,13 +6,23 @@ export interface Place {
 }
 
 export const defaultPlace: Place = {
-  label: 'London, United Kingdom',
+  label: 'Guilin (Li River), China',
   coordinates: parseCoordinates(defaultCoordinates)!,
 };
 
 const storageKey = 'weatherlight.city';
 const normalize = (query: string) => query.toLowerCase().replace(/\s*,\s*/g, ', ');
 const localCities: ReadonlyArray<readonly [string, string, string, number, number]> = [
+  ['Guilin', 'China', 'CN', 25.2736, 110.2900],
+  ['Yangshuo', 'China', 'CN', 24.7784, 110.4966],
+  ['Xingping', 'China', 'CN', 24.9225, 110.5250],
+  ['Hangzhou', 'China', 'CN', 30.2741, 120.1551],
+  ['Beijing', 'China', 'CN', 39.9042, 116.4074],
+  ['Shanghai', 'China', 'CN', 31.2304, 121.4737],
+  ['Chengdu', 'China', 'CN', 30.5728, 104.0668],
+  ['Zhangjiajie', 'China', 'CN', 29.1171, 110.4792],
+  ['Lijiang', 'China', 'CN', 26.8550, 100.2277],
+  ['London', 'United Kingdom', 'GB', 51.5074, -0.1278],
   ['Edinburgh', 'United Kingdom', 'GB', 55.9533, -3.1883],
   ['Glasgow', 'United Kingdom', 'GB', 55.8642, -4.2518],
   ['Manchester', 'United Kingdom', 'GB', 53.4808, -2.2426],
@@ -29,7 +39,9 @@ const localCities: ReadonlyArray<readonly [string, string, string, number, numbe
 
 export async function findPlace(query: string, signal: AbortSignal): Promise<Place | undefined> {
   const key = normalize(query);
-  if (['london', 'london, uk', 'london, gb', 'london, united kingdom'].includes(key)) return defaultPlace;
+  if (['guilin', 'guilin, cn', 'guilin, china', 'li river', 'xingping, guilin'].includes(key)) {
+    return defaultPlace;
+  }
   const [city, ...qualifiers] = key.replace(/, uk$/, ', gb').split(', ');
   const countryName = qualifiers.join(', ');
   const local = localCities.find(([name, country, code]) => name.toLowerCase() === city
