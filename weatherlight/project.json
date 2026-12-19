@@ -35,6 +35,19 @@
         "condition": "liveweather.value == true",
         "type": "bool",
         "value": true
+      },
+      "quality": {
+        "index": 4,
+        "order": 103,
+        "text": "Rendering quality",
+        "type": "combo",
+        "value": "high",
+        "options": [
+          { "label": "Low", "value": "low" },
+          { "label": "Balanced", "value": "medium" },
+          { "label": "High", "value": "high" },
+          { "label": "Ultra (4K)", "value": "ultra" }
+        ]
       }
     }
   }

@@ -66,7 +66,7 @@
         color: rgba(238, 244, 246, 0.68);
         margin-bottom: -0.3rem;
       }
-      input[type="text"], #city {
+      input[type="text"], #city, select {
         width: 100%;
         padding: 0.45rem 0.65rem;
         border-radius: 0.45rem;
@@ -77,6 +77,7 @@
         outline: none;
         transition: border-color 150ms ease, background 150ms ease;
       }
+      select { color-scheme: dark; }
       input[type="text"]:focus, #city:focus {
         border-color: rgba(142, 208, 212, 0.72);
         background: rgba(255, 255, 255, 0.11);
@@ -124,6 +125,13 @@
         <label for="city">City or town</label>
         <input id="city" placeholder="e.g. Guilin, China" maxlength="100" required>
         <label><input id="liveweather" type="checkbox"> Live weather via Open-Meteo</label>
+        <label for="quality">Rendering quality</label>
+        <select id="quality">
+          <option value="low">Low</option>
+          <option value="medium">Balanced</option>
+          <option value="high" selected>High</option>
+          <option value="ultra">Ultra (4K)</option>
+        </select>
         <button>Apply</button>
       </form>
     </details>

@@ -11,7 +11,7 @@ export const defaultPlace: Place = {
 };
 
 const storageKey = 'weatherlight.city';
-const normalize = (query: string) => query.toLowerCase().replace(/\s*,\s*/g, ', ');
+const normalize = (query: string) => query.trim().toLowerCase().replace(/\s*,\s*/g, ', ');
 const localCities: ReadonlyArray<readonly [string, string, string, number, number]> = [
   ['Guilin', 'China', 'CN', 25.2736, 110.2900],
   ['Yangshuo', 'China', 'CN', 24.7784, 110.4966],

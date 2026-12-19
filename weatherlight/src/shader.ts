@@ -14,15 +14,41 @@ precision highp float;
 varying vec2 vUv;
 
 uniform sampler2D uPhoto;
-uniform sampler2D uMask;
+uniform sampler2D uSky;
 uniform vec2 uResolution;
 uniform vec4 uFrame;     // x: left, y: top, z: width, w: height in normalized image coords
 uniform vec4 uSun;       // x: altitude deg, y: east [-1,1], z: cloud [0,1], w: fog [0,1]
 uniform vec4 uWeather;   // x: rain [0,1], y: snow (0/1), z: wind [0,1], w: thunder (0/1)
 uniform float uTime;
 
-const float PI = 3.14159265359;
-const float IMG_ASPECT = 1376.0 / 768.0;
+const vec2 IMAGE_SIZE = vec2(1672.0, 941.0);
+const float IMG_ASPECT = IMAGE_SIZE.x / IMAGE_SIZE.y;
+const vec2 LANTERN = vec2(0.6105, 0.783);
+
+float square(float x) { return x * x; }
+
+// Five bilinear taps approximate Catmull-Rom reconstruction when magnified.
+// Dropping the four small corner weights requires normalising the result.
+vec4 landscape(vec2 uv) {
+  float scale = uResolution.y / (IMAGE_SIZE.y * uFrame.w);
+  if (scale < 1.25 || uv.y < 0.24) return texture2D(uPhoto, uv);
+  vec2 p = uv * IMAGE_SIZE;
+  vec2 center = floor(p - 0.5) + 0.5;
+  vec2 f = p - center;
+  vec2 a = -0.5 * f * (1.0 - f) * (1.0 - f);
+  vec2 d = -0.5 * f * f * (1.0 - f);
+  vec2 mid = 1.0 - a - d;
+  vec2 c = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 m = (center + c / mid) / IMAGE_SIZE;
+  vec2 lo = (center - 1.0) / IMAGE_SIZE;
+  vec2 hi = (center + 2.0) / IMAGE_SIZE;
+  vec4 sum = texture2D(uPhoto, m) * mid.x * mid.y;
+  sum += texture2D(uPhoto, vec2(lo.x, m.y)) * a.x * mid.y;
+  sum += texture2D(uPhoto, vec2(hi.x, m.y)) * d.x * mid.y;
+  sum += texture2D(uPhoto, vec2(m.x, lo.y)) * mid.x * a.y;
+  sum += texture2D(uPhoto, vec2(m.x, hi.y)) * mid.x * d.y;
+  return clamp(sum / (mid.x + mid.y - mid.x * mid.y), 0.0, 1.0);
+}
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -68,7 +94,7 @@ float starLayer(vec2 uv, float scale, float time) {
   float threshold = step(0.84, rnd.x);
   float twinkle = 0.65 + 0.35 * sin(time * (1.4 + rnd.y * 2.6) + rnd.x * 40.0);
   float size = 0.032 + 0.045 * rnd.y;
-  return smoothstep(size, 0.0, dist) * threshold * twinkle;
+  return (1.0 - smoothstep(0.0, size, dist)) * threshold * twinkle;
 }
 
 float lightningPulse(float t) {
@@ -81,15 +107,13 @@ float lightningPulse(float t) {
 vec3 evalSky(
   vec2 imgUv,
   float horizonV,
-  float aspect,
   float day,
   float twilight,
   float cloud,
   float sunAlt,
   vec2 sunPos,
   vec2 moonPos,
-  float flash,
-  bool includeStars
+  float flash
 ) {
   float h = clamp((horizonV - imgUv.y) / max(horizonV, 0.001), 0.0, 1.0);
   float storm = smoothstep(0.55, 0.95, cloud);
@@ -113,8 +137,18 @@ vec3 evalSky(
   horizonCol = mix(horizonCol, twiHoriz, twiAmt * 0.88);
 
   vec3 sky = mix(horizonCol, zenith, pow(h, 0.62));
-  float midBand = exp(-pow((h - 0.24) / 0.19, 2.0));
+  float midBand = exp(-square((h - 0.24) / 0.19));
   sky = mix(sky, twiMid, twiAmt * midBand * 0.45);
+
+  // Pan the cloud photograph independently. Overscan keeps its edges off screen.
+  float drift = 0.026 * sin(uTime * (0.018 + 0.025 * uWeather.z));
+  vec2 skyUv = vec2(0.5 + (imgUv.x - 0.5) * 0.94 + drift, imgUv.y * 2.82 / IMG_ASPECT);
+  vec3 cirrus = texture2D(uSky, skyUv).rgb;
+  float clear = (1.0 - storm) * (1.0 - twiAmt);
+  sky = mix(sky, cirrus, day * clear * 0.88);
+  // Blue-white wisps catch the last light as the underlying sky turns rose.
+  float wisps = 1.0 - smoothstep(0.035, 0.19, cirrus.b - cirrus.r);
+  sky += vec3(0.18, 0.105, 0.055) * wisps * twiAmt * smoothstep(0.19, 0.50, h);
 
   // Solar forward-scatter warmth toward sun azimuth
   float sunHorizDist = abs(imgUv.x - sunPos.x);
@@ -123,7 +157,7 @@ vec3 evalSky(
 
   // Crisp stars at night (in image-space aspect so stars stay perfectly round)
   float nightVisibility = clamp((-sunAlt - 3.5) / 11.0, 0.0, 1.0) * (1.0 - cloud * 0.90);
-  if (includeStars && nightVisibility > 0.01) {
+  if (nightVisibility > 0.01) {
     vec2 starUv = vec2(imgUv.x * IMG_ASPECT, imgUv.y);
     float s = starLayer(starUv, 26.0, uTime) * 0.95
             + starLayer(starUv + vec2(4.2, 1.7), 52.0, uTime * 1.15) * 0.60;
@@ -137,19 +171,19 @@ vec3 evalSky(
     vec2 dSun = (imgUv - sunPos) * vec2(IMG_ASPECT, 1.0);
     float dist = length(dSun);
     float corona = exp(-dist * 7.5) * 0.45 + exp(-dist * 24.0) * 0.55;
-    float disc = smoothstep(0.019, 0.014, dist);
+    float disc = 1.0 - smoothstep(0.014, 0.019, dist);
     vec3 sunColor = mix(vec3(1.0, 0.62, 0.30), vec3(1.0, 0.96, 0.86), smoothstep(0.0, 20.0, sunAlt));
     sky += sunColor * corona * sunVis * 0.72;
     sky = mix(sky, vec3(1.0, 0.985, 0.93), disc * sunVis * (1.0 - cloud * 0.5));
   }
 
   // Moon disc & cool silver halo when sun is low/down
-  float moonVis = smoothstep(4.0, -7.0, sunAlt) * (1.0 - cloud * 0.85);
+  float moonVis = (1.0 - smoothstep(-7.0, 4.0, sunAlt)) * (1.0 - cloud * 0.85);
   if (moonVis > 0.005) {
     vec2 dMoon = (imgUv - moonPos) * vec2(IMG_ASPECT, 1.0);
     float dist = length(dMoon);
     float halo = exp(-dist * 11.0) * 0.28 + exp(-dist * 32.0) * 0.28;
-    float disc = smoothstep(0.0145, 0.0115, dist);
+    float disc = 1.0 - smoothstep(0.0115, 0.0145, dist);
     // Subtle crescent shadow bite for sculpted look
     float crescent = smoothstep(0.010, 0.0145, length(dMoon - vec2(0.0055, -0.0035)));
     sky += vec3(0.68, 0.81, 1.0) * halo * moonVis;
@@ -157,7 +191,7 @@ vec3 evalSky(
   }
 
   // Perspective-projected drifting FBM clouds
-  if (cloud > 0.05) {
+  if (cloud > 0.20) {
     float windSpeed = 0.006 + uWeather.z * 0.028;
     float persp = 1.0 / (h + 0.14);
     vec2 cloudUv = vec2((imgUv.x - 0.5) * persp * 1.45 + uTime * windSpeed, persp * 0.75);
@@ -195,13 +229,13 @@ vec3 gradeLandscape(
   float flash
 ) {
   float luma = dot(rawColor, vec3(0.299, 0.587, 0.114));
-  float sat = mix(0.42, 1.05, day) * (1.0 - cloud * 0.42);
+  float sat = mix(0.42, 0.91, day) * (1.0 - cloud * 0.42);
   vec3 graded = mix(vec3(luma), rawColor, sat);
 
   // Cool nocturnal moonlit jade-indigo grade vs crisp daytime vibrancy
   vec3 nightTint = mix(vec3(0.075, 0.125, 0.205), vec3(0.155, 0.235, 0.345), depth);
-  vec3 dayGrade = graded * mix(vec3(0.92, 0.96, 0.98), vec3(1.04, 1.02, 0.98), 1.0 - cloud);
-  vec3 nightGrade = graded * nightTint * 1.45;
+  vec3 dayGrade = graded * mix(vec3(0.75, 0.8, 0.86), vec3(1.02, 1.0, 0.98), 1.0 - cloud);
+  vec3 nightGrade = graded * nightTint * 1.65;
   vec3 col = mix(nightGrade, dayGrade, day);
 
   // Twilight golden-peach warmth on distant karst spires
@@ -229,8 +263,8 @@ float rainStreaks(vec2 uv, float wind, float time, float scale, float speed) {
   float yLocal = (f.y - yStart) / dropLen;
   if (yLocal < 0.0 || yLocal > 1.0) return 0.0;
   float xDist = abs(f.x - xCenter);
-  float yFade = smoothstep(0.0, 0.35, yLocal) * smoothstep(1.0, 0.45, yLocal);
-  return smoothstep(0.042, 0.0, xDist) * yFade * (0.30 + 0.70 * fract(rnd.x * 31.7));
+  float yFade = smoothstep(0.0, 0.35, yLocal) * (1.0 - smoothstep(0.45, 1.0, yLocal));
+  return (1.0 - smoothstep(0.0, 0.042, xDist)) * yFade * (0.30 + 0.70 * fract(rnd.x * 31.7));
 }
 
 float snowFlakes(vec2 uv, float wind, float time, float scale, float speed) {
@@ -243,7 +277,7 @@ float snowFlakes(vec2 uv, float wind, float time, float scale, float speed) {
   if (rnd.x < 0.68) return 0.0;
   float dist = length(f - (rnd - 0.5) * 0.55);
   float radius = 0.09 + 0.11 * rnd.y;
-  return smoothstep(radius, radius * 0.18, dist) * (0.45 + 0.55 * rnd.y);
+  return (1.0 - smoothstep(radius * 0.18, radius, dist)) * (0.45 + 0.55 * rnd.y);
 }
 
 void main() {
@@ -260,126 +294,77 @@ void main() {
   float twilight = clamp(1.0 - abs(sunAlt + 0.5) / 10.5, 0.0, 1.0);
   float flash = lightningPulse(uTime);
 
-  // Horizon in image coords: ~0.691 across the river
-  float horizonV = 0.691 + (imgUv.x - 0.5) * 0.008;
+  const float horizonV = 0.693;
   vec2 sunPos = vec2(0.50 - sunEast * 0.34, horizonV - clamp((sunAlt + 1.5) / 88.0, -0.14, 0.92) * horizonV * 0.92);
-  vec2 moonPos = vec2(clamp(0.50 + sunEast * 0.30, 0.16, 0.84), mix(0.36, 0.17, clamp((-sunAlt) / 36.0, 0.0, 1.0)));
+  vec2 moonPos = vec2(0.50 + sunEast * 0.30, mix(0.36, 0.17, clamp(-sunAlt / 36.0, 0.0, 1.0)));
 
-  vec4 photoSample = texture2D(uPhoto, imgUv);
-  vec4 maskSample = texture2D(uMask, imgUv);
-  float skyMask = smoothstep(0.18, 0.76, maskSample.r);
-  float waterMask = maskSample.g;
-  float depth = maskSample.b;
-
-  vec3 mistColor = mix(vec3(0.085, 0.135, 0.235), mix(vec3(0.66, 0.77, 0.83), vec3(0.46, 0.52, 0.56), cloud), day);
-  mistColor = mix(mistColor, vec3(0.92, 0.58, 0.42), twilight * (1.0 - cloud * 0.7) * 0.62);
-
-  // 1. Live sky & mountain grading
-  vec3 skyCol = evalSky(imgUv, horizonV, aspect, day, twilight, cloud, sunAlt, sunPos, moonPos, flash, true);
-  vec3 landCol = gradeLandscape(photoSample.rgb, depth, day, twilight, cloud, fog, mistColor, flash);
-  vec3 sceneCol = mix(landCol, skyCol, skyMask);
-
-  // 2. Silky Guilin valley mist drifting between karst layers (above water)
-  float mistBand = exp(-pow((imgUv.y - 0.59) / 0.12, 2.0));
-  float mistAmount = mistBand * (1.0 - waterMask) * (0.10 + twilight * 0.20 + fog * 0.68 + uWeather.x * 0.24);
-  if (mistAmount > 0.01) {
-    float drift = uTime * (0.005 + uWeather.z * 0.016);
-    float m1 = fbm(vec2(imgUv.x * 4.5 - drift, imgUv.y * 8.5));
-    float m2 = fbm(vec2(imgUv.x * 8.0 + drift * 0.55, imgUv.y * 14.0));
-    float mistAlpha = smoothstep(0.32, 0.82, m1 * 0.65 + m2 * 0.35) * mistAmount * (0.35 + depth * 0.65);
-    sceneCol = mix(sceneCol, mistColor, clamp(mistAlpha, 0.0, 0.82));
+  // Keep the photograph's own reflections. Displace only open water, fading
+  // smoothly to zero at the banks, the mooring and the near reeds.
+  float water = smoothstep(0.702, 0.755, imgUv.y - 0.06 * smoothstep(0.78, 1.0, imgUv.x));
+  float nearBank = smoothstep(0.865, 0.91, imgUv.y) * smoothstep(0.46, 0.55, imgUv.x);
+  vec2 raft = abs(imgUv - vec2(0.707, 0.801)) - vec2(0.104, 0.048);
+  water *= (1.0 - nearBank) * smoothstep(0.0, 0.026, max(raft.x, raft.y));
+  vec2 uv = imgUv;
+  float wave = 0.0;
+  if (water > 0.0) {
+    float t = uTime * (0.34 + uWeather.z * 0.95);
+    float swell = noise(imgUv * vec2(18.0, 170.0) + vec2(t * 0.30, -t)) - 0.5;
+    float chop = noise(imgUv * vec2(44.0, 380.0) + vec2(-t * 0.5, t * 1.6)) - 0.5;
+    wave = swell + 0.55 * chop;
+    if (uWeather.x > 0.02 && uWeather.y < 0.5) {
+      vec2 grid = imgUv * vec2(35.0, 67.0);
+      vec2 rnd = hash22(floor(grid));
+      float phase = fract(uTime * (0.9 + 0.6 * rnd.x) + rnd.y);
+      float ring = length((fract(grid) - 0.5 - (rnd - 0.5) * 0.38) * vec2(1.0, 1.9)) - phase * 0.31;
+      wave += sin(ring * 58.0) * exp(-abs(ring) * 22.0) * (1.0 - phase) * uWeather.x;
+    }
+    uv += vec2(swell * 0.55, wave) * (0.0014 + 0.003 * uWeather.z) * water;
   }
 
-  // 3. Real-time animated Li River water reflections & raindrop ripples
-  if (waterMask > 0.01) {
-    float waterDist = max(0.003, imgUv.y - horizonV);
-    float shoreFade = smoothstep(0.0, 0.06, waterDist);
-    float waveSpeed = 0.38 + uWeather.z * 0.85;
-
-    // Anisotropic horizontally-elongated river wave noise (no regular grid artifacts)
-    float w1 = noise(vec2(imgUv.x * 24.0 + uTime * waveSpeed * 0.35, imgUv.y * 195.0 - uTime * waveSpeed * 1.4)) - 0.5;
-    float w2 = noise(vec2(imgUv.x * 54.0 - uTime * waveSpeed * 0.25, imgUv.y * 340.0 + uTime * waveSpeed * 1.8)) - 0.5;
-    float w3 = noise(vec2(imgUv.x * 11.0 + uTime * 0.15, imgUv.y * 78.0 - uTime * 0.45)) - 0.5;
-    float waveSlope = w1 * 0.55 + w2 * 0.35 + w3 * 0.30;
-
-    float rippleAmp = (0.0032 + uWeather.z * 0.0045) * shoreFade * (0.45 + waterDist * 2.4);
-    vec2 ripple = vec2((w1 * 0.7 + w3 * 0.6) * rippleAmp, (w2 * 0.8 + w1 * 0.5) * rippleAmp * 1.85);
-
-    // Expanding raindrop ripple rings on the river
-    if (uWeather.x > 0.02) {
-      vec2 rGrid = vec2(imgUv.x * 26.0, waterDist * 48.0);
-      vec2 rId = floor(rGrid);
-      vec2 rFrac = fract(rGrid) - 0.5;
-      vec2 rRnd = hash22(rId);
-      float dropPhase = fract(uTime * (0.9 + 0.6 * rRnd.x) + rRnd.y);
-      float dRing = length((rFrac - (rRnd - 0.5) * 0.45) * vec2(1.0, 1.9));
-      float ringWave = sin((dRing - dropPhase * 0.48) * 42.0)
-                     * exp(-abs(dRing - dropPhase * 0.48) * 14.0)
-                     * (1.0 - dropPhase)
-                     * step(1.0 - uWeather.x * 0.85, rRnd.x);
-      ripple += vec2(ringWave * 0.0022, ringWave * 0.0032);
+  vec4 layer = landscape(uv);
+  // WebGL interpolates premultiplied pixels. Recover straight colour for grading.
+  float opacity = smoothstep(0.06, 0.94, layer.a);
+  vec3 sceneCol = vec3(0.0);
+  if (opacity < 1.0) {
+    sceneCol = evalSky(imgUv, horizonV, day, twilight, cloud, sunAlt, sunPos, moonPos, flash);
+  }
+  if (opacity > 0.0) {
+    vec3 base = min(layer.rgb / max(layer.a, 0.001), vec3(1.0));
+    float valley = 1.0 - smoothstep(0.02, 0.40, abs(imgUv.x - 0.565));
+    float depth = smoothstep(0.015, 0.205, base.b - base.r) * (0.45 + 0.55 * valley);
+    depth *= 1.0 - smoothstep(0.62, 0.70, imgUv.y);
+    vec3 mistColor = mix(vec3(0.085, 0.135, 0.235), mix(vec3(0.73, 0.82, 0.88), vec3(0.46, 0.52, 0.56), cloud), day);
+    mistColor = mix(mistColor, vec3(0.92, 0.58, 0.42), twilight * (1.0 - cloud * 0.7) * 0.62);
+    vec3 land = gradeLandscape(base, depth, day, twilight, cloud, fog, mistColor, flash);
+    float mist = exp(-square((imgUv.y - 0.612) / 0.087)) * (0.12 + twilight * 0.23 + fog * 0.65 + uWeather.x * 0.24);
+    if (mist > 0.015) {
+      float drift = uTime * (0.007 + uWeather.z * 0.022);
+      float wisp = fbm(imgUv * vec2(5.0, 12.0) - vec2(drift, 0.0));
+      land = mix(land, mistColor, mist * smoothstep(0.2, 0.8, wisp) * (0.3 + 0.7 * valley));
     }
+    sceneCol = mix(sceneCol, land, opacity);
+  }
 
-    vec2 reflUv = clamp(vec2(imgUv.x + ripple.x * 1.1, horizonV - waterDist * 0.96 + ripple.y), 0.002, 0.998);
-    vec4 reflPhoto = texture2D(uPhoto, reflUv);
-    vec4 reflMask = texture2D(uMask, reflUv);
-    float reflSkyMask = smoothstep(0.24, 0.68, reflMask.r);
-    vec3 reflSky = evalSky(reflUv, horizonV, aspect, day, twilight, cloud, sunAlt, sunPos, moonPos, flash, false);
-    vec3 reflLand = gradeLandscape(reflPhoto.rgb, reflMask.b, day, twilight, cloud, fog, mistColor, flash);
-    vec3 reflCol = mix(reflLand, reflSky, reflSkyMask);
-
-    // Deep jade-teal river absorption & Fresnel reflection mix
-    vec3 riverTint = mix(vec3(0.018, 0.046, 0.072), vec3(0.055, 0.145, 0.145), day);
-    riverTint = mix(riverTint, vec3(0.11, 0.13, 0.15), cloud * 0.45);
-    float fresnel = mix(0.86, 0.48, smoothstep(0.0, 0.30, waterDist));
-    vec3 waterCol = mix(riverTint, reflCol, fresnel);
-
-    // Organic horizontal shimmer glints along sun & moon reflection paths
-    float glintMask = smoothstep(0.16, 0.42, waveSlope) * (0.55 + 0.45 * smoothstep(0.08, 0.32, abs(w2)));
-    float sunColumn = exp(-pow((imgUv.x - sunPos.x) / (0.042 + waterDist * 0.14), 2.0));
-    float sunVis = smoothstep(-4.0, 8.0, sunAlt) * (1.0 - cloud * 0.85);
-    vec3 sunGlitter = mix(vec3(1.0, 0.64, 0.32), vec3(1.0, 0.95, 0.82), smoothstep(0.0, 20.0, sunAlt));
-    waterCol += sunGlitter * sunColumn * glintMask * sunVis * 0.58 * shoreFade;
-
-    float moonColumn = exp(-pow((imgUv.x - moonPos.x) / (0.028 + waterDist * 0.10), 2.0));
-    float moonVis = smoothstep(3.0, -7.0, sunAlt) * (1.0 - cloud * 0.82);
-    waterCol += vec3(0.70, 0.83, 1.0) * moonColumn * glintMask * moonVis * 0.46 * shoreFade;
-
-    // Gentle river surface mist near far bend
-    if (fog > 0.1) {
-      waterCol = mix(waterCol, mistColor, fog * 0.55 * (1.0 - smoothstep(0.0, 0.24, waterDist)));
-    }
-
-    sceneCol = mix(sceneCol, waterCol, waterMask);
-
-    // Bamboo raft lantern reflection on the river
-    vec2 lanternUv = vec2(0.609, 0.789);
-    float lanternActive = clamp(1.0 - day * 0.88 + twilight * 0.55 + fog * 0.35 + cloud * 0.20, 0.0, 1.0);
-    float flicker = 0.92 + 0.08 * sin(uTime * 5.3) * cos(uTime * 3.1 + 0.7);
-    if (imgUv.y > 0.802 && lanternActive > 0.05) {
-      float dx = (imgUv.x - lanternUv.x + ripple.x * 1.9) * IMG_ASPECT;
-      float dy = imgUv.y - 0.805;
-      float colWidth = 0.011 + dy * 0.11;
-      float streak = exp(-pow(dx / colWidth, 2.0)) * exp(-dy * 15.0);
-      float rippleBreak = 0.42 + 0.58 * smoothstep(-0.22, 0.25, waveSlope);
-      vec3 reflGlow = mix(vec3(1.0, 0.46, 0.12), vec3(1.0, 0.78, 0.36), exp(-dy * 24.0));
-      sceneCol += reflGlow * streak * rippleBreak * lanternActive * flicker * waterMask * 1.18;
+  float lantern = clamp(1.0 - day + twilight * 0.35 + fog * 0.3, 0.0, 1.0);
+  lantern *= 0.96 + 0.04 * sin(uTime * 5.3) * cos(uTime * 3.1);
+  if (imgUv.y > horizonV) {
+    float lightX = mix(moonPos.x, sunPos.x, day);
+    float path = exp(-square((imgUv.x - lightX) / 0.062));
+    float glint = smoothstep(0.21, 0.56, wave) * water * (1.0 - cloud * 0.92);
+    sceneCol += mix(vec3(0.13, 0.17, 0.21), vec3(0.16, 0.14, 0.09), day) * path * glint;
+    float reflectedSky = smoothstep(0.38, 0.91, layer.b) * smoothstep(0.70, 0.79, imgUv.y);
+    sceneCol += vec3(0.23, 0.055, -0.025) * twilight * reflectedSky * (1.0 - cloud * 0.8);
+    if (lantern > 0.001) {
+      vec2 d = (imgUv - LANTERN) * vec2(IMG_ASPECT, 1.0);
+      float core = exp(-dot(d, d) * 8200.0);
+      float glow = exp(-length(d) * 34.0);
+      sceneCol += (vec3(1.0, 0.84, 0.51) * core + vec3(0.58, 0.27, 0.078) * glow) * lantern;
+      float reflection = exp(-square((d.x + wave * 0.010) / 0.014) - square((imgUv.y - 0.908) / 0.041));
+      sceneCol += vec3(0.93, 0.50, 0.14) * reflection * (0.45 + wave * 0.42) * lantern;
     }
   }
 
-  // 4. Bamboo raft paper lantern bulb & warm rim bounce on bow
-  {
-    vec2 lanternUv = vec2(0.609, 0.789);
-    float lanternActive = clamp(1.0 - day * 0.88 + twilight * 0.55 + fog * 0.35 + cloud * 0.20, 0.0, 1.0);
-    float flicker = 0.92 + 0.08 * sin(uTime * 5.3) * cos(uTime * 3.1 + 0.7);
-    vec2 dLantern = (imgUv - lanternUv) * vec2(IMG_ASPECT, 1.0);
-    float dist = length(dLantern);
-    float core = exp(-dist * 155.0);
-    float halo = exp(-dist * 32.0) * 0.42 + exp(-dist * 10.5) * 0.12;
-    sceneCol += (vec3(1.0, 0.90, 0.62) * core * 1.45 + vec3(1.0, 0.56, 0.18) * halo) * lanternActive * flicker;
-  }
-
-  // 5. Crisp multi-layer rain & snow overlay
+  // Crisp multi-layer rain & snow overlay
   if (uWeather.x > 0.02) {
     vec2 sUv = vec2(screenTopDown.x * aspect, screenTopDown.y);
     if (uWeather.y > 0.5) {
@@ -396,7 +381,7 @@ void main() {
   }
 
   // Gentle edge vignette for framing depth
-  float vig = smoothstep(1.18, 0.36, length((vUv - 0.5) * vec2(1.05, 1.0)));
+  float vig = 1.0 - smoothstep(0.36, 1.18, length((vUv - 0.5) * vec2(1.05, 1.0)));
   sceneCol *= mix(0.84, 1.0, vig);
 
   gl_FragColor = vec4(clamp(sceneCol, 0.0, 1.0), 1.0);

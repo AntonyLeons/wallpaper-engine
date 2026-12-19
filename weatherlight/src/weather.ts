@@ -49,5 +49,9 @@ export async function fetchWeather(coordinates: Coordinates, signal: AbortSignal
   if (!Object.values(weather).every(Number.isFinite) || !Object.hasOwn(labels, weather.code)) {
     throw new Error('Incomplete weather data.');
   }
+  weather.cloud = Math.max(0, Math.min(100, weather.cloud));
+  weather.precipitation = Math.max(0, Math.min(100, weather.precipitation));
+  weather.wind = Math.max(0, Math.min(300, weather.wind));
+  weather.temperature = Math.max(-100, Math.min(70, weather.temperature));
   return weather;
 }
