@@ -1,6 +1,6 @@
 # Yuletide | Christmas Cabin & Snowfall
 
-A procedural Canvas 2D Wallpaper Engine web wallpaper depicting a cozy timber Christmas cabin beside a frozen alpine pond under a starlit sky and northern lights.
+A Canvas 2D wallpaper set beside a frozen alpine pond on Christmas Eve. The painted chalet and forest sit beneath a live moonlit sky with drifting snow and northern lights.
 
 ## Features
 
@@ -8,7 +8,7 @@ A procedural Canvas 2D Wallpaper Engine web wallpaper depicting a cozy timber Ch
 - **Layered Winter Scene**: Snow-capped alpine mountains, evergreen pine forests, glowing multi-pane cabin windows, curling chimney smoke, a decorated outdoor Christmas tree with twinkling fairy lights and star topper, wrapped presents, and shimmering frozen pond reflections.
 - **Multi-Layered Snowfall & Interactivity**: Configurable snow density, speed, and wind strength; mouse depth parallax, warm pointer lantern glow, and click/tap starlight flurry bursts.
 - **Optional Northern Lights & Santa's Sleigh**: Toggleable undulating aurora borealis and periodic Santa's sleigh & reindeer silhouette gliding across the moonlit sky.
-- **Audio Reactivity**: Fairy lights, hearth glow, aurora, and two optional frozen-pond audio visualizers (*Festive Garland Lights* and *Aurora Ice Wave*).
+- **Audio Reactivity**: Fairy lights, hearth glow, aurora, and two optional frozen-pond audio visualizers (*Festive Garland Lights* and *Aurora Ice Wave*). The visualizers fade out during silence.
 - **Refined Holiday Clock HUD**: Optional digital clock with 12h/24h format, seconds, live Christmas countdown, media title display, 8 presets + custom positioning, and taskbar offset.
 - **Offline & Responsive**: Self-contained production `dist/index.html` with zero external network requests, supporting 16:9, 16:10, 21:9, 32:9, portrait, and 4K displays.
 
@@ -20,3 +20,15 @@ pnpm --filter wallpaper-engine-yuletide typecheck
 pnpm --filter wallpaper-engine-yuletide build
 pnpm --filter wallpaper-engine-yuletide generate:preview
 ```
+
+## Landscape artwork
+
+Vite embeds [alpine-noel.webp](src/alpine-noel.webp) in the offline build. The four palettes share one illustration. `Landscape.ts` grades its cool tones when the preset changes. Light, smoke and reflection positions in `WinterSceneRenderer.ts` use the original 1942 × 809 coordinates.
+
+<details>
+<summary>Original illustration prompt for the built-in image generator</summary>
+
+Use case: illustration-story. Wide panoramic desktop wallpaper background, 2.4:1 composition, maximum resolution, edge to edge art. An exceptionally beautiful hand-painted Christmas Eve in a snowy alpine wilderness at deep blue hour, viewed straight across a still frozen lake. Premium cinematic animation background painting, painterly gouache, meticulous shapes, soft atmospheric depth, richly textured brushwork and crisp fine details. Deep sapphire, peacock blue and cool luminous periwinkle snow against sumptuous glowing amber honey, vermilion and warm white lights. Serene, nostalgic, magical.
+Composition is essential: In the middle distance on the far shore, group the TWO main subjects closely together at the center of frame. At 57% across, a charming warmly lit timber chalet in three-quarter view, steep snow piled gables and a stone chimney, softly radiant golden mullioned windows, festive evergreen garlands with red bows and tiny warm fairy lights tracing the eaves, porch with a red door and wreath, amber light spilling over the snowy steps. Just to its left at 42% across, a splendid tall outdoor fir Christmas tree, snow on the boughs, decorated with strings of sparkling golden lights and ruby ornaments, one bright gold five-pointed star on top and little wrapped gifts at its foot. They occupy together only the central 34% of the width. Their bases are 68% down from the top. Lanterns along rustic split rail fences leading away on either side. A few softly lit distant cottages nestled in the hills on the left. Layers of snowy dark evergreen forests and misty jagged snow peaks recede in the distance either side of the cabin. Tall snow-laden firs framing both outer edges. Keep top third open, a vast clean deep midnight indigo sky fading to soft turquoise at the horizon, faint painterly wisps of clouds and sparse pinprick stars. Bottom quarter is a dark quiet glossy ice pond with broken, shimmering vertical gold reflections of the windows and tree. Some dark blue banks of snow on either outer corner. No lettering, no borders, no text or UI. No moon, no aurora, no people or animals, no falling snow, no smoke (will animate those separately).
+
+</details>

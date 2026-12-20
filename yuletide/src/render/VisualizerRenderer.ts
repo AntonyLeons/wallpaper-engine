@@ -1,10 +1,13 @@
 import { AppSettings, PRESET_PALETTES } from '../config/settings';
 import { AudioMetrics } from '../audio/AudioAnalyzer';
 
-const TAU = Math.PI * 2;
-
 export class VisualizerRenderer {
   private time = 0;
+  private opacity = 0;
+  private readonly bulbs: HTMLCanvasElement[] = [];
+  private primary?: AppSettings['primaryColor'];
+  private secondary?: AppSettings['secondaryColor'];
+  private preset?: AppSettings['themePreset'];
 
   public render(
     ctx: CanvasRenderingContext2D,
@@ -17,11 +20,43 @@ export class VisualizerRenderer {
   ): void {
     if (!settings.audioReactive || settings.visualizerStyle === 'off') return;
     this.time += dt;
-
+    const target = audio.hasAudio ? Math.min(1, audio.overall * 9) : 0;
+    this.opacity += (target - this.opacity) * (1 - Math.exp(-dt * 4));
+    if (this.opacity < 0.01) return;
     if (settings.visualizerStyle === 'garland') {
       this.renderGarland(ctx, width, height, settings, audio, shorelineY);
-    } else if (settings.visualizerStyle === 'aurora') {
+    } else {
       this.renderAuroraWave(ctx, width, height, settings, audio, shorelineY);
+    }
+  }
+
+  private baseline(shorelineY: number, height: number, offset: number) {
+    const pond = height - shorelineY;
+    return shorelineY + Math.max(pond * 0.4, Math.min(pond * 0.68, pond - offset - 24));
+  }
+
+  private cacheBulbs(settings: AppSettings) {
+    const p = settings.primaryColor;
+    const s = settings.secondaryColor;
+    if (this.primary === p && this.secondary === s && this.preset === settings.themePreset) return;
+    this.primary = p;
+    this.secondary = s;
+    this.preset = settings.themePreset;
+    this.bulbs.length = 0;
+    const colors = [`rgb(${p.r},${p.g},${p.b})`, `rgb(${s.r},${s.g},${s.b})`,
+      PRESET_PALETTES[this.preset].ornamentThird];
+    for (const color of colors) {
+      const bulb = document.createElement('canvas');
+      bulb.width = bulb.height = 64;
+      const ctx = bulb.getContext('2d')!;
+      const halo = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      halo.addColorStop(0, '#fffbe8');
+      halo.addColorStop(0.1, '#fff6ce');
+      halo.addColorStop(0.14, color);
+      halo.addColorStop(1, 'transparent');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, 64, 64);
+      this.bulbs.push(bulb);
     }
   }
 
@@ -33,73 +68,34 @@ export class VisualizerRenderer {
     audio: AudioMetrics,
     shorelineY: number
   ): void {
-    const spectrum = audio.spectrum;
-    const count = 28;
-    const marginX = Math.max(40, width * 0.14);
-    const spanW = width - marginX * 2;
-    const baseY = Math.min(height - settings.taskbarOffset - 36, shorelineY + (height - shorelineY) * 0.18);
-    const p = settings.primaryColor;
-    const s = settings.secondaryColor;
-    const palette = PRESET_PALETTES[settings.themePreset];
-    const thirdRgb = this.hexToRgbString(palette.ornamentThird);
-
+    this.cacheBulbs(settings);
+    const span = Math.min(width * 0.54, height * 0.85);
+    const margin = (width - span) / 2;
+    const baseline = this.baseline(shorelineY, height, settings.taskbarOffset);
+    const scale = Math.min(span / 700, 1.8);
+    const count = 31;
     ctx.save();
-    // Delicate translucent garland cord dipping softly in a catenary curve
+    ctx.globalCompositeOperation = 'lighter';
     ctx.beginPath();
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
-      const x = marginX + t * spanW;
-      const sag = Math.sin(t * Math.PI) * Math.min(26, height * 0.025);
-      const y = baseY + sag;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+      const bin = Math.round(Math.abs(2 * t - 1) * (audio.spectrum.length - 1));
+      const energy = audio.spectrum[bin];
+      const x = margin + span * t;
+      const y = baseline - scale * (Math.cos(Math.PI * t * 4) * 7 + energy * 15);
+      ctx.lineTo(x, y);
+      const pulse = 0.85 + 0.15 * Math.sin(this.time * 2.4 * settings.twinkleSpeed + i);
+      const radius = (9 + energy * 13) * scale;
+      const sprite = this.bulbs[i % 3];
+      ctx.globalAlpha = this.opacity * pulse * (0.48 + energy * 0.5);
+      ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+      ctx.globalAlpha *= 0.38;
+      ctx.drawImage(sprite, x - radius * 0.45, y + 4, radius * 0.9, radius * 1.6);
     }
-    ctx.strokeStyle = 'rgba(215, 228, 245, 0.14)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#ffdda8';
+    ctx.lineWidth = scale;
+    ctx.globalAlpha = this.opacity * 0.28;
     ctx.stroke();
-
-    ctx.globalCompositeOperation = 'lighter';
-
-    for (let i = 0; i < count; i++) {
-      const t = i / (count - 1);
-      // Mirror spectrum cleanly from center outward
-      const symIdx = Math.floor(Math.abs(t - 0.5) * 2 * (spectrum.length - 1));
-      const energy = spectrum[Math.min(spectrum.length - 1, symIdx)] || 0;
-
-      const x = marginX + t * spanW;
-      const sag = Math.sin(t * Math.PI) * Math.min(26, height * 0.025);
-      const lift = energy * Math.min(34, height * 0.032);
-      const y = baseY + sag - lift * 0.35;
-
-      const colorType = i % 3;
-      const rgb =
-        colorType === 0 ? `${p.r},${p.g},${p.b}` : colorType === 1 ? `${s.r},${s.g},${s.b}` : thirdRgb;
-
-      const twinkle = 0.72 + 0.28 * Math.sin(this.time * (2.4 * settings.twinkleSpeed) + i * 0.85);
-      const intensity = Math.min(1, 0.28 + energy * 0.95) * twinkle;
-      const glowRadius = 9 + energy * 26;
-
-      // Soft bulb halo
-      const halo = ctx.createRadialGradient(x, y, 0, x, y, glowRadius);
-      halo.addColorStop(0, `rgba(255,252,240,${0.75 * intensity})`);
-      halo.addColorStop(0.28, `rgba(${rgb},${0.55 * intensity})`);
-      halo.addColorStop(1, `rgba(${rgb},0)`);
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(x, y, glowRadius, 0, TAU);
-      ctx.fill();
-
-      // Shimmering vertical reflection on the frozen pond below
-      const reflectH = 18 + energy * 68;
-      const reflectY = baseY + sag + 10;
-      const refGrad = ctx.createLinearGradient(x, reflectY, x, reflectY + reflectH);
-      refGrad.addColorStop(0, `rgba(${rgb},${0.32 * intensity})`);
-      refGrad.addColorStop(0.55, `rgba(${rgb},${0.1 * intensity})`);
-      refGrad.addColorStop(1, `rgba(${rgb},0)`);
-      ctx.fillStyle = refGrad;
-      ctx.fillRect(x - 2.2, reflectY, 4.4, reflectH);
-    }
-
     ctx.restore();
   }
 
@@ -114,17 +110,15 @@ export class VisualizerRenderer {
     const spectrum = audio.spectrum;
     const p = settings.primaryColor;
     const s = settings.secondaryColor;
-    const baseline = Math.min(
-      height - settings.taskbarOffset - 24,
-      shorelineY + (height - shorelineY) * 0.42
-    );
-    const maxAmp = Math.min(64, (height - shorelineY) * 0.34);
-    const marginX = width * 0.08;
-    const spanW = width - marginX * 2;
+    const baseline = this.baseline(shorelineY, height, settings.taskbarOffset);
+    const maxAmp = Math.min(80, (baseline - shorelineY) * 0.65);
+    const spanW = Math.min(width * 0.7, height * 0.95);
+    const marginX = (width - spanW) / 2;
     const points = 48;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = this.opacity;
 
     for (let pass = 0; pass < 2; pass++) {
       const rgb = pass === 0 ? `${p.r},${p.g},${p.b}` : `${s.r},${s.g},${s.b}`;
@@ -165,14 +159,5 @@ export class VisualizerRenderer {
     }
 
     ctx.restore();
-  }
-
-  private hexToRgbString(hex: string): string {
-    const clean = hex.replace('#', '');
-    if (clean.length !== 6) return '88,214,152';
-    const r = parseInt(clean.slice(0, 2), 16);
-    const g = parseInt(clean.slice(2, 4), 16);
-    const b = parseInt(clean.slice(4, 6), 16);
-    return `${r},${g},${b}`;
   }
 }

@@ -94,13 +94,25 @@ try {
   });
   filePage.on('pageerror', (error) => problems.push(`file://: ${String(error)}`));
   await filePage.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
-  await filePage.goto(fileUrl, { waitUntil: 'load' });
+  filePage.on('request', request => {
+    if (/^https?:/.test(request.url())) problems.push('file://: unexpected network request');
+  });
+  // A non-default grade exercises pixel access to the embedded art on file://.
+  await filePage.goto(fileUrl + '?preset=nordic&snow=0', { waitUntil: 'load' });
   await new Promise((resolve) => setTimeout(resolve, 350));
   const fileCheck = await filePage.evaluate(() => {
     const canvas = document.getElementById('wallpaper-canvas');
-    return canvas && canvas.width > 0 && canvas.height > 0;
+    if (!canvas || canvas.width !== 1280 || canvas.height !== 720) return false;
+    // The warm lights across the middle of the frame distinguish the painted
+    // landscape from the sky fallback if the artwork failed to decode.
+    const pixels = canvas.getContext('2d').getImageData(320, 340, 640, 160).data;
+    let lit = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 200 && pixels[i] > pixels[i + 2] + 70) lit++;
+    }
+    return lit > 500;
   });
-  if (!fileCheck) problems.push('file://: canvas failed to initialize');
+  if (!fileCheck) problems.push('file://: painted scene failed to render');
   await filePage.close();
 
   // Test Wallpaper Engine property callback preservation & edge-case clamping

@@ -25,7 +25,7 @@ export class ClockOverlay {
 
   private readonly dateFormatter = new Intl.DateTimeFormat(undefined, {
     weekday: 'long',
-    month: 'short',
+    month: 'long',
     day: 'numeric',
   });
 
@@ -38,10 +38,6 @@ export class ClockOverlay {
     this.containerEl = document.createElement('div');
     this.containerEl.id = 'clock-container';
     this.containerEl.className = 'clock-hud';
-
-    const label = document.createElement('div');
-    label.className = 'clock-label';
-    label.textContent = 'Yuletide';
 
     const timeEl = document.createElement('div');
     timeEl.className = 'clock-time';
@@ -64,7 +60,7 @@ export class ClockOverlay {
     this.mediaEl.className = 'clock-media';
     this.mediaEl.style.display = 'none';
 
-    this.containerEl.append(label, timeEl, this.dateEl, this.countdownEl, this.mediaEl);
+    this.containerEl.append(this.dateEl, timeEl, this.countdownEl, this.mediaEl);
     document.body.appendChild(this.containerEl);
   }
 
@@ -109,7 +105,7 @@ export class ClockOverlay {
 
     const daysRemaining = Math.round((christmas - todayStart) / 86400000);
     if (daysRemaining === 1) {
-      return 'CHRISTMAS EVE • 1 DAY TO CHRISTMAS';
+      return '1 DAY TO CHRISTMAS';
     }
     return `${daysRemaining} DAYS TO CHRISTMAS`;
   }
@@ -207,13 +203,10 @@ export class ClockOverlay {
     }
 
     const p = settings.primaryColor;
-    const s = settings.secondaryColor;
-    const accentKey = `${p.r},${p.g},${p.b}|${s.r},${s.g},${s.b}`;
+    const accentKey = `${p.r},${p.g},${p.b}`;
     if (accentKey !== this.lastAccentKey) {
       this.lastAccentKey = accentKey;
       this.containerEl.style.setProperty('--accent', `rgb(${p.r}, ${p.g}, ${p.b})`);
-      this.containerEl.style.setProperty('--accent-soft', `rgba(${p.r}, ${p.g}, ${p.b}, 0.35)`);
-      this.containerEl.style.setProperty('--accent-secondary', `rgb(${s.r}, ${s.g}, ${s.b})`);
     }
 
     const timestamp = Date.now();
@@ -247,7 +240,7 @@ export class ClockOverlay {
 
     if (timeKey !== this.lastFormattedTime) {
       this.digitsEl.textContent = `${hoursStr}:${minutes}`;
-      this.secondsEl.textContent = settings.showSeconds ? `:${seconds}${suffix}` : suffix;
+      this.secondsEl.textContent = settings.showSeconds ? `${seconds}${suffix}` : suffix.trim();
       this.lastFormattedTime = timeKey;
     }
 

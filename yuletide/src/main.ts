@@ -210,10 +210,10 @@ class Application {
     this.sceneRenderer.update(deltaTimeSec, width, height, settings, audioMetrics, this.mouse);
     this.snowfallSystem.update(deltaTimeSec, width, height, settings, audioMetrics, this.mouse);
 
-    const shorelineY = this.sceneRenderer.getShorelineScreenY(height);
-    const cabinGlow = this.sceneRenderer.getCabinGlowScreenPos(width, height);
+    const shorelineY = this.sceneRenderer.shorelineY;
+    const cabinGlow = this.sceneRenderer.cabinGlow;
 
-    this.sceneRenderer.render(this.ctx, width, height, settings, audioMetrics);
+    this.sceneRenderer.render(this.ctx, settings);
     this.visualizerRenderer.render(
       this.ctx,
       width,
@@ -224,7 +224,6 @@ class Application {
       shorelineY
     );
     this.snowfallSystem.render(this.ctx, settings, this.mouse, cabinGlow.x, cabinGlow.y);
-    this.sceneRenderer.renderForeground(this.ctx, width, height);
     this.clockOverlay.update(settings);
 
     this.frameId = requestAnimationFrame(this.animate);

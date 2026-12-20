@@ -22,27 +22,10 @@ export interface ColorRGB {
 export interface WinterPalette {
   skyTop: string;
   skyMid: string;
-  skyHorizon: string;
   moonColor: string;
   moonHalo: string;
   auroraPrimary: string;
   auroraSecondary: string;
-  mountainFar: string;
-  mountainNear: string;
-  mountainSnow: string;
-  forestFar: string;
-  forestMid: string;
-  forestNear: string;
-  snowShadow: string;
-  snowHighlight: string;
-  cabinTimber: string;
-  cabinTimberDark: string;
-  cabinRoofSnow: string;
-  windowGlow: string;
-  windowCore: string;
-  treeFoliage: string;
-  treeFoliageLight: string;
-  iceTop: string;
   iceBottom: string;
   mist: string;
   ornamentThird: string;
@@ -52,27 +35,10 @@ export const PRESET_PALETTES: Record<ThemePreset, WinterPalette> = {
   classic: {
     skyTop: '#040915',
     skyMid: '#0b1933',
-    skyHorizon: '#1f365c',
     moonColor: '#eef5ff',
     moonHalo: '185,215,255',
     auroraPrimary: '58,214,158',
     auroraSecondary: '88,162,255',
-    mountainFar: '#142645',
-    mountainNear: '#0e1d36',
-    mountainSnow: '#7b9bc4',
-    forestFar: '#0b182b',
-    forestMid: '#081421',
-    forestNear: '#050d16',
-    snowShadow: '#233b5c',
-    snowHighlight: '#cadbf0',
-    cabinTimber: '#3c2218',
-    cabinTimberDark: '#23120c',
-    cabinRoofSnow: '#d8e6f7',
-    windowGlow: '#ffb74d',
-    windowCore: '#fff3cc',
-    treeFoliage: '#0b2b1e',
-    treeFoliageLight: '#174d36',
-    iceTop: '#132744',
     iceBottom: '#060d1a',
     mist: '132,168,214',
     ornamentThird: '#39d48b',
@@ -80,27 +46,10 @@ export const PRESET_PALETTES: Record<ThemePreset, WinterPalette> = {
   nordic: {
     skyTop: '#020b14',
     skyMid: '#072235',
-    skyHorizon: '#15465d',
     moonColor: '#e8fbff',
     moonHalo: '160,235,250',
     auroraPrimary: '72,245,198',
     auroraSecondary: '138,118,255',
-    mountainFar: '#0f2d40',
-    mountainNear: '#092130',
-    mountainSnow: '#88c3d4',
-    forestFar: '#081e2c',
-    forestMid: '#051621',
-    forestNear: '#030d14',
-    snowShadow: '#1e4257',
-    snowHighlight: '#d2eff7',
-    cabinTimber: '#2c2529',
-    cabinTimberDark: '#191418',
-    cabinRoofSnow: '#e0f4fa',
-    windowGlow: '#ffc266',
-    windowCore: '#fff6d9',
-    treeFoliage: '#092c2c',
-    treeFoliageLight: '#15504d',
-    iceTop: '#103247',
     iceBottom: '#04101a',
     mist: '122,206,224',
     ornamentThird: '#6be5ff',
@@ -108,27 +57,10 @@ export const PRESET_PALETTES: Record<ThemePreset, WinterPalette> = {
   gingerbread: {
     skyTop: '#0d060e',
     skyMid: '#231020',
-    skyHorizon: '#4c222d',
     moonColor: '#ffeedb',
     moonHalo: '245,190,152',
     auroraPrimary: '244,162,97',
     auroraSecondary: '214,88,122',
-    mountainFar: '#2e1828',
-    mountainNear: '#21101d',
-    mountainSnow: '#a87f8c',
-    forestFar: '#1c0f19',
-    forestMid: '#140a11',
-    forestNear: '#0c050a',
-    snowShadow: '#492b3a',
-    snowHighlight: '#ebd4cf',
-    cabinTimber: '#4b2416',
-    cabinTimberDark: '#2c130b',
-    cabinRoofSnow: '#f5e4df',
-    windowGlow: '#ffa53b',
-    windowCore: '#fff0c2',
-    treeFoliage: '#16291b',
-    treeFoliageLight: '#28472f',
-    iceTop: '#2b1623',
     iceBottom: '#0c050a',
     mist: '209,138,130',
     ornamentThird: '#f4c553',
@@ -136,27 +68,10 @@ export const PRESET_PALETTES: Record<ThemePreset, WinterPalette> = {
   silentnight: {
     skyTop: '#030512',
     skyMid: '#0a1230',
-    skyHorizon: '#1c2a58',
     moonColor: '#f6f2e2',
     moonHalo: '214,208,242',
     auroraPrimary: '140,178,255',
     auroraSecondary: '235,204,132',
-    mountainFar: '#131d40',
-    mountainNear: '#0c132e',
-    mountainSnow: '#8e9dc7',
-    forestFar: '#0a1026',
-    forestMid: '#070b1c',
-    forestNear: '#040612',
-    snowShadow: '#232e54',
-    snowHighlight: '#d7def2',
-    cabinTimber: '#2e201e',
-    cabinTimberDark: '#1b1111',
-    cabinRoofSnow: '#e4e8f7',
-    windowGlow: '#ffd175',
-    windowCore: '#fff9e0',
-    treeFoliage: '#0b2126',
-    treeFoliageLight: '#173e42',
-    iceTop: '#121c3d',
     iceBottom: '#040714',
     mist: '154,168,224',
     ornamentThird: '#f5dd9d',

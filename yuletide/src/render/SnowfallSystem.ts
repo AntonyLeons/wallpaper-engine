@@ -35,7 +35,7 @@ interface Sparkle {
   tint: number; // 0 = warm primary, 1 = crisp white, 2 = festive secondary
 }
 
-const MAX_FLAKES = 260;
+const MAX_FLAKES = 460;
 const MAX_SPARKLES = 96;
 const TAU = Math.PI * 2;
 
@@ -49,6 +49,8 @@ export class SnowfallSystem {
   private width = 1920;
   private height = 1080;
   private initialized = false;
+  private activeCount = 0;
+  private flakeScale = 1;
   private sparkleCursor = 0;
 
   constructor() {
@@ -185,7 +187,9 @@ export class SnowfallSystem {
       }
     }
 
-    const activeCount = Math.round((settings.snowDensity / 100) * MAX_FLAKES);
+    this.flakeScale = Math.min(1.75, Math.max(0.7, Math.min(width, height) / 1080));
+    const capacity = Math.min(MAX_FLAKES, Math.max(165, 350 * Math.sqrt(width * height / 2073600)));
+    this.activeCount = Math.round((settings.snowDensity / 100) * capacity);
     const audioBoost = settings.audioReactive && audio.hasAudio ? 1 + audio.bass * 0.35 : 1;
     const speedScale = settings.snowSpeed * audioBoost;
     const gust =
@@ -195,7 +199,7 @@ export class SnowfallSystem {
     const interactRadiusSq = interactRadius * interactRadius;
     const damping = Math.exp(-dt * 2.8);
 
-    for (let i = 0; i < activeCount; i++) {
+    for (let i = 0; i < this.activeCount; i++) {
       const f = this.flakes[i];
       const depthWind = f.depth === 0 ? 0.5 : f.depth === 1 ? 1.0 : 1.45;
       const sway = Math.cos(this.time * f.driftFreq + f.phase) * f.driftAmp;
@@ -253,11 +257,10 @@ export class SnowfallSystem {
     cabinGlowX: number,
     cabinGlowY: number
   ): void {
-    const activeCount = Math.round((settings.snowDensity / 100) * MAX_FLAKES);
     const warmRadiusSq = Math.pow(Math.min(this.width, this.height) * 0.34, 2);
 
     ctx.save();
-    for (let i = 0; i < activeCount; i++) {
+    for (let i = 0; i < this.activeCount; i++) {
       const f = this.flakes[i];
       const dx = f.x - cabinGlowX;
       const dy = f.y - cabinGlowY;
@@ -266,7 +269,7 @@ export class SnowfallSystem {
 
       const twinkle = 0.86 + 0.14 * Math.sin(this.time * 2.2 + f.phase);
       ctx.globalAlpha = f.alpha * twinkle;
-      const drawSize = f.radius * 2.6;
+      const drawSize = f.radius * 2.6 * this.flakeScale;
       ctx.drawImage(sprite, f.x - drawSize * 0.5, f.y - drawSize * 0.5, drawSize, drawSize);
     }
 
