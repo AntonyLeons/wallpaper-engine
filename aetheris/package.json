@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "postbuild": "node -e \"import('fs').then(fs => { fs.copyFileSync('project.json', 'dist/project.json'); if (fs.existsSync('preview.gif')) fs.copyFileSync('preview.gif', 'dist/preview.gif'); })\"",
     "preview": "vite preview",
+    "test": "pnpm run build && node --test tests/runtime.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

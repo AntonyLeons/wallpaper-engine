@@ -7,6 +7,10 @@ export interface AudioMetrics {
   hasAudio: boolean;
 }
 
+function sample(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
 export class AudioAnalyzer {
   private readonly NUM_BINS = 32;
   // Separate rates keep beats responsive while letting the visualizer trail off naturally.
@@ -41,7 +45,7 @@ export class AudioAnalyzer {
   }
 
   public onAudioData(audioArray: number[]): void {
-    if (!audioArray || audioArray.length < 128) return;
+    if (audioArray?.length !== 128) return;
 
     this.hasReceivedAudio = true;
     this.lastAudioTime = performance.now();
@@ -50,8 +54,8 @@ export class AudioAnalyzer {
       // Wallpaper Engine supplies 64 bins per channel: 0..63 left, 64..127 right.
       // Combine each adjacent pair so the renderer can retain its efficient 32-bin spectrum.
       const sourceIndex = i * 2;
-      this.rawSpectrumLeft[i] = Math.max(0, ((audioArray[sourceIndex] || 0) + (audioArray[sourceIndex + 1] || 0)) * 0.5);
-      this.rawSpectrumRight[i] = Math.max(0, ((audioArray[sourceIndex + 64] || 0) + (audioArray[sourceIndex + 65] || 0)) * 0.5);
+      this.rawSpectrumLeft[i] = (sample(audioArray[sourceIndex]) + sample(audioArray[sourceIndex + 1])) * 0.5;
+      this.rawSpectrumRight[i] = (sample(audioArray[sourceIndex + 64]) + sample(audioArray[sourceIndex + 65])) * 0.5;
     }
   }
 

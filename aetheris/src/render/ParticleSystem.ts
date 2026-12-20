@@ -20,6 +20,7 @@ interface Particle {
   life: number;
   maxLife: number;
   hueOffset: number; // 0..1 blend between primary and secondary
+  color: string;
   speedMult: number;
 }
 
@@ -27,6 +28,8 @@ export class ParticleSystem {
   private particles: Particle[] = [];
   private pool: Particle[] = [];
   private maxCapacity = 4000;
+  private lastPrimary?: AppSettings['primaryColor'];
+  private lastSecondary?: AppSettings['secondaryColor'];
 
   constructor() {
     // Pre-allocate particle objects in memory pool to avoid GC overhead
@@ -43,6 +46,7 @@ export class ParticleSystem {
         life: 0,
         maxLife: 100,
         hueOffset: 0,
+        color: '',
         speedMult: 1,
       });
     }
@@ -73,6 +77,7 @@ export class ParticleSystem {
     p.maxLife = Math.random() * 8 + 4; // seconds
     p.life = 0;
     p.hueOffset = Math.random();
+    p.color = '';
     p.speedMult = Math.random() * 0.5 + 0.75;
   }
 
@@ -168,17 +173,24 @@ export class ParticleSystem {
 
     const pColor = settings.primaryColor;
     const sColor = settings.secondaryColor;
+    const recolor = pColor !== this.lastPrimary || sColor !== this.lastSecondary;
+    this.lastPrimary = pColor;
+    this.lastSecondary = sColor;
 
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
+      // Only the opacity changes during a particle's lifetime unless the user edits the palette.
+      if (recolor || !p.color) {
+        const t = p.hueOffset;
+        const r = Math.round(pColor.r + (sColor.r - pColor.r) * t);
+        const g = Math.round(pColor.g + (sColor.g - pColor.g) * t);
+        const b = Math.round(pColor.b + (sColor.b - pColor.b) * t);
+        p.color = `rgb(${r}, ${g}, ${b})`;
+      }
       if (p.alpha <= 0.005) continue;
 
-      const t = p.hueOffset;
-      const r = Math.round(pColor.r + (sColor.r - pColor.r) * t);
-      const g = Math.round(pColor.g + (sColor.g - pColor.g) * t);
-      const b = Math.round(pColor.b + (sColor.b - pColor.b) * t);
-
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${p.alpha.toFixed(3)})`;
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = p.alpha;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();

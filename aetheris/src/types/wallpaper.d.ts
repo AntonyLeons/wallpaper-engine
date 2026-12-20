@@ -23,6 +23,7 @@ export interface WallpaperUserProperties {
 }
 
 export interface WallpaperPropertyListener {
+  setPaused?: (paused: boolean) => void;
   applyUserProperties?: (properties: WallpaperUserProperties) => void;
   applyGeneralProperties?: (properties: Record<string, unknown>) => void;
 }

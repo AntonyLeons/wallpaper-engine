@@ -99,7 +99,7 @@ export class BackgroundRenderer {
   private updateSpectrumColors(): void {
     if (this.spectrumBinCount === 0) return;
 
-    this.spectrumColors = new Array<string>(this.spectrumBinCount);
+    this.spectrumColors.length = this.spectrumBinCount;
     const denominator = Math.max(1, this.spectrumBinCount - 1);
     for (let i = 0; i < this.spectrumBinCount; i++) {
       const mix = i / denominator;

@@ -12,12 +12,14 @@ const previousApplyUserProperties = propertyListener.applyUserProperties;
 const previousApplyGeneralProperties = propertyListener.applyGeneralProperties;
 
 propertyListener.applyUserProperties = (properties: WallpaperUserProperties) => {
-  previousApplyUserProperties?.(properties);
+  if (!properties) return;
+  previousApplyUserProperties?.call(propertyListener, properties);
   settingsManager.updateFromWallpaperEngine(properties);
 };
 
 propertyListener.applyGeneralProperties = (properties: Record<string, unknown>) => {
-  previousApplyGeneralProperties?.(properties);
+  if (!properties) return;
+  previousApplyGeneralProperties?.call(propertyListener, properties);
   if (typeof properties.fps === 'number') {
     settingsManager.setGlobalFps(properties.fps);
   }
@@ -33,7 +35,9 @@ class Application {
   private backgroundRenderer: BackgroundRenderer;
   private clockOverlay: ClockOverlay;
 
-  private isRunning = false;
+  private frameId: number | null = null;
+  private paused = false;
+  private contextLost = false;
   private lastFrameTime = 0;
 
   private mouse: MouseState = {
@@ -62,20 +66,26 @@ class Application {
 
     this.initEvents();
     this.handleResize();
-
-    this.startLoop();
   }
 
   private initEvents(): void {
     window.addEventListener('resize', () => this.handleResize());
 
-    // Pause animation when background tab / hidden display to respect performance
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.stopLoop();
-      } else {
-        this.startLoop();
-      }
+    const previousSetPaused = propertyListener.setPaused;
+    propertyListener.setPaused = (paused) => {
+      if (typeof paused !== 'boolean') return;
+      this.paused = paused;
+      this.syncLoop();
+      previousSetPaused?.call(propertyListener, paused);
+    };
+    document.addEventListener('visibilitychange', () => this.syncLoop());
+    this.canvas.addEventListener('contextlost', () => {
+      this.contextLost = true;
+      this.syncLoop();
+    });
+    this.canvas.addEventListener('contextrestored', () => {
+      this.contextLost = false;
+      this.handleResize();
     });
 
     // Mouse interactivity
@@ -115,48 +125,45 @@ class Application {
     const width = window.innerWidth;
     const height = window.innerHeight;
 
-    // A modest cap prevents an 8K backing canvas on 4K high-DPI displays.
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-
-    this.canvas.width = Math.floor(width * dpr);
-    this.canvas.height = Math.floor(height * dpr);
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
-
-    // Scale 2D context for high-DPI displays
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (width > 0 && height > 0 && !this.contextLost) {
+      // Bound the backing store to 4K worth of pixels, including on scaled desktops.
+      const scale = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt((3840 * 2160) / (width * height)));
+      const w = Math.max(1, Math.floor(width * scale));
+      const h = Math.max(1, Math.floor(height * scale));
+      // Shrink first to avoid a temporary oversized surface during rotation.
+      if (h < this.canvas.height) this.canvas.height = h;
+      if (w !== this.canvas.width) this.canvas.width = w;
+      if (h > this.canvas.height) this.canvas.height = h;
+      this.ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
+    }
+    this.syncLoop();
   }
 
-  private startLoop(): void {
-    if (this.isRunning) return;
-    this.isRunning = true;
-    this.lastFrameTime = performance.now();
-    requestAnimationFrame((t) => this.tick(t));
+  private syncLoop(): void {
+    if (this.paused || document.hidden || this.contextLost || !window.innerWidth || !window.innerHeight) {
+      if (this.frameId !== null) cancelAnimationFrame(this.frameId);
+      this.frameId = null;
+    } else if (this.frameId === null) {
+      this.lastFrameTime = performance.now();
+      this.frameId = requestAnimationFrame(this.tick);
+    }
   }
 
-  private stopLoop(): void {
-    this.isRunning = false;
-  }
-
-  private tick(now: number): void {
-    if (!this.isRunning) return;
+  private readonly tick = (now: number): void => {
+    if (this.frameId === null) return;
 
     const settings = settingsManager.settings;
     const targetFps = settings.fpsLimit;
-
-    // FPS Limiter Logic
-    if (targetFps > 0) {
-      const frameInterval = 1000 / targetFps;
-      const elapsed = now - this.lastFrameTime;
-      if (elapsed < frameInterval - 1) {
-        requestAnimationFrame((t) => this.tick(t));
-        return;
-      }
+    const elapsed = Math.max(0, now - this.lastFrameTime);
+    if (targetFps === 0 || elapsed >= 1000 / targetFps - 1) {
+      this.lastFrameTime = now;
+      this.render(Math.min(0.1, elapsed / 1000));
     }
+    this.frameId = requestAnimationFrame(this.tick);
+  };
 
-    const deltaTimeSec = Math.min(0.1, (now - this.lastFrameTime) / 1000);
-    this.lastFrameTime = now;
-
+  private render(deltaTimeSec: number): void {
+    const settings = settingsManager.settings;
     // 1. Process Audio
     const audioMetrics = this.audioAnalyzer.update(deltaTimeSec, settings.audioSensitivity);
 
@@ -173,15 +180,8 @@ class Application {
 
     // 5. Update UI Clock Overlay
     this.clockOverlay.update(settings);
-
-    requestAnimationFrame((t) => this.tick(t));
   }
-
 }
 
-// Bootstrap application on DOM ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => new Application());
-} else {
-  new Application();
-}
+// The entry script is deferred, so the canvas exists when listeners are registered.
+new Application();

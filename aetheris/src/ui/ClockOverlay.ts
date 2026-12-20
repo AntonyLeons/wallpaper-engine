@@ -12,6 +12,9 @@ export class ClockOverlay {
   private mediaTitle = '';
   private mediaArtist = '';
   private lastPositionKey = '';
+  private lastDay = -1;
+  private lastAccent: AppSettings['primaryColor'] | undefined;
+  private readonly now = new Date();
 
   constructor() {
     this.createDOM();
@@ -47,8 +50,11 @@ export class ClockOverlay {
     if (typeof window !== 'undefined' && window.wallpaperRegisterMediaPropertiesListener) {
       try {
         window.wallpaperRegisterMediaPropertiesListener((props: WallpaperMediaProperties) => {
-          this.mediaTitle = props.title || '';
-          this.mediaArtist = props.artist || '';
+          const title = typeof props?.title === 'string' ? props.title : '';
+          const artist = typeof props?.artist === 'string' ? props.artist : '';
+          if (title === this.mediaTitle && artist === this.mediaArtist) return;
+          this.mediaTitle = title;
+          this.mediaArtist = artist;
           this.updateMediaDisplay();
         });
       } catch (err) {
@@ -161,7 +167,14 @@ export class ClockOverlay {
       this.lastPositionKey = posKey;
     }
 
-    const now = new Date();
+    const p = settings.primaryColor;
+    if (p !== this.lastAccent) {
+      this.lastAccent = p;
+      this.timeEl.style.textShadow = `0 0 20px rgba(${p.r}, ${p.g}, ${p.b}, 0.5), 0 0 40px rgba(${p.r}, ${p.g}, ${p.b}, 0.2)`;
+    }
+
+    const now = this.now;
+    now.setTime(Date.now());
 
     // Format Time
     let hours = now.getHours();
@@ -183,23 +196,15 @@ export class ClockOverlay {
       this.lastFormattedTime = timeStr;
     }
 
-    // Format Date
-    const options: Intl.DateTimeFormatOptions = {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    };
-    const dateStr = now.toLocaleDateString(undefined, options);
-
-    if (dateStr !== this.lastFormattedDate) {
-      this.dateEl.textContent = dateStr;
-      this.lastFormattedDate = dateStr;
+    // Avoid constructing a locale formatter on every animation frame.
+    const day = now.getFullYear() * 10000 + now.getMonth() * 100 + now.getDate();
+    if (day !== this.lastDay) {
+      this.lastDay = day;
+      this.lastFormattedDate = now.toLocaleDateString(undefined, {
+        weekday: 'long', month: 'short', day: 'numeric', year: 'numeric',
+      });
+      this.dateEl.textContent = this.lastFormattedDate;
     }
-
-    // Dynamic color matching primary accent
-    const p = settings.primaryColor;
-    this.timeEl.style.textShadow = `0 0 20px rgba(${p.r}, ${p.g}, ${p.b}, 0.5), 0 0 40px rgba(${p.r}, ${p.g}, ${p.b}, 0.2)`;
   }
 
   public renderToCanvas(

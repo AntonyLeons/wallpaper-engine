@@ -297,7 +297,7 @@ class SettingsManager {
     }
 
     // Hex format: #rrggbb or #rgb
-    if (rawColor.startsWith('#')) {
+    if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(rawColor)) {
       const hex = rawColor.replace('#', '');
       if (hex.length === 6) {
         return {
