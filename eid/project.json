@@ -1,0 +1,64 @@
+{
+  "title": "Eid Mubarak | Crescent Bay",
+  "description": "An illuminated crescent above a quiet waterfront. Lanterns flicker, stars twinkle and gold light dances across the bay. Includes three compositions and an optional Eid greeting in Arabic or English.",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "contentrating": "Everyone",
+  "tags": ["Holiday", "Landscape"],
+  "version": 0,
+  "general": {
+    "properties": {
+      "greeting": {
+        "order": 100,
+        "text": "Eid greeting",
+        "type": "combo",
+        "options": [
+          { "label": "Hidden", "value": "off" },
+          { "label": "عيد مبارك", "value": "ar" },
+          { "label": "Eid Mubarak", "value": "en" }
+        ],
+        "value": "off"
+      },
+      "glow": {
+        "order": 101,
+        "text": "Lantern and crescent glow",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "value": 65
+      },
+      "sparks": {
+        "order": 102,
+        "text": "Drifting gold sparks",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "value": 45
+      },
+      "stars": {
+        "order": 103,
+        "text": "Twinkling stars",
+        "type": "bool",
+        "value": true
+      },
+      "water": {
+        "order": 104,
+        "text": "Shimmering reflections",
+        "type": "bool",
+        "value": true
+      },
+      "motion": {
+        "order": 105,
+        "text": "Animation speed (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 200,
+        "step": 5,
+        "value": 100
+      }
+    }
+  }
+}
