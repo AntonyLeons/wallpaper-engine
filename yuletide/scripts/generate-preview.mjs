@@ -53,7 +53,8 @@ try {
     { name: '21:9', file: 'ultrawide-21x9.jpg', width: 3440, height: 1440, query: '?preset=gingerbread&visualizer=garland' },
     { name: '32:9', file: 'superwide-32x9.jpg', width: 3840, height: 1080, query: '?preset=silentnight&visualizer=off&pos=custom&x=20&y=80' },
     { name: 'portrait', file: 'portrait-9x16.jpg', width: 1080, height: 1920, query: '?preset=classic&pos=top_center' },
-    { name: '4K', file: '', width: 3840, height: 2160, query: '' },
+    { name: '4K', file: 'desktop-4k.jpg', width: 3840, height: 2160, query: '' },
+    { name: '4K at 200%', file: '', width: 1920, height: 1080, dpr: 2, query: '' },
     { name: 'small', file: '', width: 640, height: 360, query: '?clock=1&seconds=0&format=12h' },
   ];
 
@@ -63,7 +64,7 @@ try {
       if (message.type() === 'error') problems.push(`${testCase.name}: ${message.text()}`);
     });
     page.on('pageerror', (error) => problems.push(`${testCase.name}: ${String(error)}`));
-    await page.setViewport({ width: testCase.width, height: testCase.height, deviceScaleFactor: 1 });
+    await page.setViewport({ width: testCase.width, height: testCase.height, deviceScaleFactor: testCase.dpr ?? 1 });
     await page.goto(base + testCase.query, { waitUntil: 'load' });
     await new Promise((resolve) => setTimeout(resolve, 450));
     const failed = await page.evaluate(() => {
@@ -73,7 +74,8 @@ try {
       if (document.documentElement.scrollWidth > window.innerWidth || document.documentElement.scrollHeight > window.innerHeight) {
         return 'overflow detected';
       }
-      return canvas.width > 0 && canvas.height > 0 ? '' : 'empty canvas';
+      return canvas.width === window.innerWidth * window.devicePixelRatio &&
+        canvas.height === window.innerHeight * window.devicePixelRatio ? '' : 'unexpected backing resolution';
     });
     if (failed) problems.push(`${testCase.name}: ${failed}`);
     if (inspectDir && testCase.file) {
@@ -222,5 +224,5 @@ if (problems.length > 0) {
   for (const problem of problems) console.error(problem);
   process.exitCode = 1;
 } else {
-  console.log('Browser checks passed: 7 viewports, file:// offline load, property callbacks, no console errors.');
+  console.log('Browser checks passed: 8 viewports, file:// offline load, property callbacks, no console errors.');
 }

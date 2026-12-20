@@ -154,8 +154,9 @@ class Application {
     this.viewWidth = width;
     this.viewHeight = height;
 
-    // Cap backing DPR to keep GPU memory & fill-rate efficient on 4K displays.
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    // Reach native 4K even with 200% display scaling. Bound extra work on larger desktops.
+    const pixelBudget = 3840 * 2160;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(pixelBudget / (width * height))));
     this.canvas.width = Math.floor(width * dpr);
     this.canvas.height = Math.floor(height * dpr);
     this.canvas.style.width = `${width}px`;

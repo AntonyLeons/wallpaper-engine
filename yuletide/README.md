@@ -23,7 +23,14 @@ pnpm --filter wallpaper-engine-yuletide generate:preview
 
 ## Landscape artwork
 
-Vite embeds [alpine-noel.webp](src/alpine-noel.webp) in the offline build. The four palettes share one illustration. `Landscape.ts` grades its cool tones when the preset changes. Light, smoke and reflection positions in `WinterSceneRenderer.ts` use the original 1942 × 809 coordinates.
+Vite embeds [alpine-noel.webp](src/alpine-noel.webp) in the offline build. The sharpened 1942 × 809 illustration was upscaled with Lanczos resampling to 3884 × 1618 for high-density displays. The four palettes share one illustration. `Landscape.ts` grades its cool tones when the preset changes. Light, smoke and reflection positions in `WinterSceneRenderer.ts` use the original 1942 × 809 coordinates.
+
+<details>
+<summary>Sharpening prompt for the built-in image generator</summary>
+
+Use case: precise-object-edit. Image 1 is the edit target. Produce a faithful 4K 3840 x 1600 high-resolution remaster of this panoramic illustration for a large desktop, with the exact same proportions, framing and composition. Upscale and improve fine edge definition only. Preserve the painterly brushwork, original color balance, brightness, contrast, and every object and detail at the identical normalized coordinates. Make the snowy branches, snow-covered ridges, timber grain, individual tiny lights on the tree, garland, window mullions and rippled ice reflections sharper and cleaner when viewed at full size. Preserve the gauzy blue sky. No extra elements, no new lights, no text, no moon, no snowflakes or smoke, no halos, no cropping or changes to the arrangement. Render at maximum 4K resolution.
+
+</details>
 
 <details>
 <summary>Original illustration prompt for the built-in image generator</summary>

@@ -156,7 +156,7 @@ export class WinterSceneRenderer {
     ctx.scale(this.scale, this.scale);
     ctx.fillStyle = this.background;
     ctx.fillRect(0, 0, w, h);
-    const ready = this.landscape.draw(ctx, this.originX, this.originY, settings.themePreset);
+    const ready = this.landscape.draw(ctx, this.originX, this.originY, settings.themePreset, w, h);
     const skyWidth = Math.min(w, WIDTH - 140);
     ctx.save();
     ctx.translate((w - skyWidth) / 2, 0);
