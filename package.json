@@ -18,6 +18,8 @@
     "build:astrarium": "pnpm --filter wallpaper-engine-astrarium build",
     "dev:horologium": "pnpm --filter wallpaper-engine-horologium dev",
     "build:horologium": "pnpm --filter wallpaper-engine-horologium build",
+    "dev:yuletide": "pnpm --filter wallpaper-engine-yuletide dev",
+    "build:yuletide": "pnpm --filter wallpaper-engine-yuletide build",
     "generate:preview": "node scripts/generate_preview.js"
   },
   "devDependencies": {
