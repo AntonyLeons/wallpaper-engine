@@ -9,6 +9,7 @@
     "postbuild": "node scripts/finalize-build.mjs",
     "preview": "vite preview",
     "generate:preview": "node scripts/generate-preview.mjs",
+    "generate:video": "node scripts/generate-video.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

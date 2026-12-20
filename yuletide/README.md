@@ -21,6 +21,10 @@ pnpm --filter wallpaper-engine-yuletide build
 pnpm --filter wallpaper-engine-yuletide generate:preview
 ```
 
+## Reddit video preview
+
+Run `pnpm --filter wallpaper-engine-yuletide generate:video` after building to export a 20-second, 1920 × 1080, 30 FPS H.264/AAC video to `yuletide/.temp/yuletide-reddit.mp4`. Pass an output path after the command to save elsewhere. FFmpeg is required on PATH. The video uses the live wallpaper with a fixed clock, seeded animation, and an original synthesized bell soundtrack. The poster and soundtrack are saved alongside the video and stay outside the production build.
+
 ## Landscape artwork
 
 Vite embeds [alpine-noel.webp](src/alpine-noel.webp) in the offline build. The sharpened 1942 × 809 illustration was upscaled with Lanczos resampling to 3884 × 1618 for high-density displays. The four palettes share one illustration. `Landscape.ts` grades its cool tones when the preset changes. Light, smoke and reflection positions in `WinterSceneRenderer.ts` use the original 1942 × 809 coordinates.
